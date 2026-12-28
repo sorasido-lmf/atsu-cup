@@ -20,6 +20,9 @@
  *   GITHUB_BRANCH    : 省略時 main
  */
 
+/** 自動デプロイ(.github/scripts/deploy-gas.mjs)が、送る時にこのファイルのハッシュへ置き換える。手で変えないこと */
+var CODE_SHA = '';
+
 /* ============================================================
  * スキーマ定義
  * data/SCHEMA.md と1対1で対応させること。列の順序＝シートの列順。
@@ -235,12 +238,17 @@ function jsonResponse_(obj) {
 /**
  * GET ?table=users  … 単一テーブル
  * GET (パラメータなし) … 4テーブルすべて
+ * GET ?health=1     … 全テーブルを読めるか確かめ、動いているコードのハッシュを返す(自動デプロイの確認用)
  *
  * 注意: これは検証・デバッグ用。アプリの読み込み経路は GitHub Pages の静的 data/*.json であり、
  * ここを本番の読み込みに使うとGASの実行クォータを消費し、毎回1〜3秒のコールドスタートが入る。
  */
 function doGet(e) {
   try {
+    if (e && e.parameter && e.parameter.health) {
+      readAll_();
+      return jsonResponse_({ ok: true, codeSha: CODE_SHA });
+    }
     var table = (e && e.parameter && e.parameter.table) || '';
     if (table) {
       if (DATA_SHEETS.indexOf(table) === -1) throw new Error('不明なテーブル: ' + table);

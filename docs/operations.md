@@ -90,6 +90,8 @@ GASがGitHubへ書き出すトークンには期限がある。更新・復旧�
 
 ## デプロイとバージョン更新
 
+画面は `main` への push で GitHub Pages に、`gas/Code.gs` は GitHub Actions でGASに反映される。GAS側の設定と失敗時の対処は [`../gas/README.md`](../gas/README.md)「GitHubからの自動デプロイ」が正本。
+
 `.html`/`.js`(GAS除く) を変更したら `version.json` の `build` と `atsucup-core.js` の `BUILD_DATE` を
 同じ値（日付+時刻、JST）に更新する。**判定は「該当ファイルが差分に含まれるか」だけで機械的に行う**
 （規範としての正本は [`../AGENTS.md`](../AGENTS.md)、忘れた時に何が起きたかは

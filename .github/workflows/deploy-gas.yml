@@ -1,0 +1,33 @@
+# gas/Code.gs を main へ push したら、GASへ反映して同じURLのままデプロイする。
+# 初回の設定手順と失敗した時の対処は gas/README.md「GitHubからの自動デプロイ」。
+name: GASへ反映
+
+on:
+  push:
+    branches: [main]
+    paths: ['gas/Code.gs']
+  workflow_dispatch:
+    inputs:
+      upload_only:
+        description: 'コードを送るだけにして、デプロイはしない(権限の承認を先に済ませたい時)'
+        type: boolean
+        default: false
+
+permissions:
+  contents: read
+
+concurrency:
+  group: deploy-gas
+  cancel-in-progress: false
+
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
+      - run: node .github/scripts/deploy-gas.mjs
+        env:
+          CLASPRC_JSON: ${{ secrets.CLASPRC_JSON }}
+          GAS_SCRIPT_ID: ${{ secrets.GAS_SCRIPT_ID }}
+          UPLOAD_ONLY: ${{ inputs.upload_only }}

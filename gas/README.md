@@ -284,13 +284,58 @@ GASがGitHubへ書き出すためのトークンは、Script Properties の `GIT
 
 ### 期限をメールで知らせる設定（最初に1回だけ）
 
-1. エディタに最新の `Code.gs` を貼り付けて保存する
+1. 最新の `Code.gs` をGASへ送る（下の「GitHubからの自動デプロイ」の `upload_only`、またはエディタへの貼り付け）
 2. 🔴 **デプロイより先に、`setupTokenCheck()` を実行して権限を承認する。** メール送信とトリガー登録の権限が増えているため、未承認のままデプロイするとアプリからの保存が失敗するおそれがある
 3. 自分宛てに確認メールが届くことを確かめる
-4. **デプロイ → デプロイを管理 → ✏️ → 新バージョン** でデプロイする（URLは変わらない。「新しいデプロイ」を選ぶとURLが変わるので注意）
+4. 自動デプロイをもう一度（`upload_only` なしで）実行する。手作業なら **デプロイ → デプロイを管理 → ✏️ → 新バージョン**（URLは変わらない。「新しいデプロイ」を選ぶとURLが変わるので注意）
 5. アプリの「設定」で接続確認をする
 
 以後、毎週月曜の朝に `checkGithubToken()` が動き、期限まで30日を切るか、トークンが無効になっているとメールが届く。
+
+---
+
+## GitHubからの自動デプロイ
+
+`gas/Code.gs` の変更が `main` に入ると、GitHub Actions（`.github/workflows/deploy-gas.yml`）がGASへコードを送り、**同じURLのまま**新しいバージョンへ切り替える。
+切り替え後に `?health=1` を叩き、新しいコードが動いていなければ**前のバージョンへ自動で戻す**。
+
+🔴 **設定後は、GASエディタでコードを直接直さないこと。** 次の反映で、リポジトリの内容に上書きされて消える。
+
+### 初回の設定
+
+1. https://script.google.com/home/usersettings で **Google Apps Script API をオン**にする
+2. GASエディタの **⚙️ プロジェクトの設定** で「`appsscript.json` マニフェスト ファイルをエディタで表示する」をオンにし、`appsscript.json` に次の設定があるか確かめる。無ければ追加して保存する
+
+   ```json
+   "webapp": { "executeAs": "USER_DEPLOYING", "access": "ANYONE_ANONYMOUS" }
+   ```
+
+3. GASの持ち主のアカウントで `clasp login` を実行する（`~/.clasprc.json` が作られる）
+4. リポジトリのSecretsに2つ登録する
+
+   ```bash
+   gh secret set CLASPRC_JSON < ~/.clasprc.json
+   ```
+
+   ```bash
+   gh secret set GAS_SCRIPT_ID
+   ```
+
+   スクリプトIDは **⚙️ プロジェクトの設定 → ID** にある
+5. GitHubの **Actions → GASへ反映 → Run workflow** で実行する
+
+🔴 `CLASPRC_JSON` は、持ち主のGoogleアカウントでGASなどを操作できる認証情報。**Secrets以外（コード・Issue・チャット）に貼らないこと。** 漏れた疑いがあれば https://myaccount.google.com/permissions で clasp のアクセスを取り消す。
+Secretsが未設定の間は、警告だけ出して何もしない。
+
+### 権限が増える変更をする時
+
+メール送信など新しい権限を使うコードは、持ち主が承認するまで動かない。
+
+1. **Run workflow** で `upload_only` にチェックを入れて実行する（コードだけ送られ、デプロイはされない）
+2. GASエディタを開き直し、関数を1つ実行して承認する
+3. もう一度、チェックなしで実行する
+
+先に `main` へ入れてしまった場合も、確認に失敗して前のバージョンへ戻る（最大2分ほど保存できない）。承認してから実行し直せばよい。
 
 ---
 
