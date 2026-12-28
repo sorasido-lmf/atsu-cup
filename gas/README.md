@@ -157,8 +157,9 @@
 |---|---|---|
 | `FORBIDDEN` | 認証の失敗（未ログイン・トークン不正・期限切れ・`admins` に無い） | 再ログインする |
 | `PERMISSION` | 権限不足（ログインは通っているが役割が足りない） | 管理者に依頼する（再ログインしても直らない） |
+| `GITHUB_AUTH` | GitHubのトークンが期限切れか無効（**シートには保存済み**） | 管理者がトークンを更新した後に、もう一度保存する |
 
-どちらも `audit` シートに `DENIED:<action>` として記録される。
+`FORBIDDEN` と `PERMISSION` は `audit` シートに `DENIED:<action>` として記録される。
 
 ### 手で編集するときの注意
 
@@ -257,11 +258,49 @@ GASエディタにはインラインの確認UIが作れないため、**手順1
 
 ---
 
+## 🔴 GitHubトークンの更新
+
+GASがGitHubへ書き出すためのトークンは、Script Properties の `GITHUB_PAT` に入っている。
+期限が切れると、**シートには保存されるのにアプリへ反映されず**、画面に「保存に失敗しました: GitHubのトークンが…」と出る。
+
+### 更新する
+
+1. GitHub の **Settings → Developer settings → Personal access tokens → Fine-grained tokens** で新しいトークンを作る
+   - Repository access: **このリポジトリだけ**
+   - Permissions: **Contents を Read and write**（他は不要。Metadata は自動で付く）
+2. Apps Script の **⚙️ プロジェクトの設定 → スクリプト プロパティ** で `GITHUB_PAT` の値を差し替える
+   - 書き込みのたびに読み直すので、**再デプロイは不要**
+   - 🔴 トークンをコード・シート・チャット・リポジトリに貼らないこと
+3. **`checkConfig()`** を実行し、`✅ GitHubへ到達できる` と新しい有効期限が出ることを確かめる
+4. アプリで1件保存し、GitHubに `data/*.json` のコミットが増えることを確かめる（`checkConfig()` は読み取りしか試さない。内容が同じ保存ではコミットされないので、何か変更して保存する）
+5. 動作を確かめてから、**古いトークンをGitHubで削除**する
+
+### 期限切れの間に保存した内容を反映する
+
+更新後、**保存に失敗した端末でもう一度保存する**。その端末が手元に無い場合は次の方法でも反映できる。
+
+- 大会: `previewSheetChangesToGitHub()` で確認してから `pushSheetChangesToGitHub()`
+- ユーザー: アプリの「ユーザー管理」で何か変更して保存する（上の関数の対象外のため）
+
+### 期限をメールで知らせる設定（最初に1回だけ）
+
+1. エディタに最新の `Code.gs` を貼り付けて保存する
+2. 🔴 **デプロイより先に、`setupTokenCheck()` を実行して権限を承認する。** メール送信とトリガー登録の権限が増えているため、未承認のままデプロイするとアプリからの保存が失敗するおそれがある
+3. 自分宛てに確認メールが届くことを確かめる
+4. **デプロイ → デプロイを管理 → ✏️ → 新バージョン** でデプロイする（URLは変わらない。「新しいデプロイ」を選ぶとURLが変わるので注意）
+5. アプリの「設定」で接続確認をする
+
+以後、毎週月曜の朝に `checkGithubToken()` が動き、期限まで30日を切るか、トークンが無効になっているとメールが届く。
+
+---
+
 ## 関数リファレンス
 
 | 関数 | 用途 |
 |---|---|
-| `checkConfig()` | Script Properties の不足・シート・admins・GitHub到達性をまとめて検査 |
+| `setupTokenCheck()` | トークンの期限を週1回確認するトリガーを登録し、確認メールを送る（最初に1回。何度実行しても重複しない） |
+| `checkGithubToken()` | トークンの期限が30日を切るか無効なら、所有者へメールする（トリガーから自動実行） |
+| `checkConfig()` | Script Properties の不足・シート・admins・GitHub到達性・トークンの有効期限をまとめて検査 |
 | `compareWithGitHub()` | **変更なし。** シートとGitHubのid集合の差分を報告する |
 | `previewSheetChangesToGitHub()` | **変更なし。** 手編集を反映するとどの大会の内容が変わるかを報告する（`pushSheetChangesToGitHub()` の前に必ず実行する確認ステップ） |
 | `pushSheetChangesToGitHub()` | 手編集をGitHubへ反映する。内容が変わる大会の `updatedAt` だけを進めてから書き出す |

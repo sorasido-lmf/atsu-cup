@@ -14,6 +14,7 @@
  *   SPREADSHEET_ID   : 読み書きするスプレッドシートのID
  *   OAUTH_CLIENT_ID  : GCPで作ったOAuth 2.0 クライアントID(IDトークンのaud検証に使う・必須)
  *   GITHUB_PAT       : GitHubへJSONを書き出すためのトークン(Contents: Read and write)
+ *                      期限がある。更新手順は gas/README.md「GitHubトークンの更新」
  *   GITHUB_OWNER     : 例 sorasido-lmf
  *   GITHUB_REPO      : 例 atsu-cup
  *   GITHUB_BRANCH    : 省略時 main
@@ -286,6 +287,18 @@ function permissionError_(msg) {
 }
 
 /**
+ * GITHUB_PAT が期限切れ・無効(GitHubが401を返した)ことを表す印。
+ *
+ * doPostから呼ばれる処理は、どれもシートへ書いた後にGitHubへ書き出す。
+ * したがってこれが出た時点で、シートへの保存は終わっている。
+ */
+function githubAuthError_() {
+  var e = new Error('GitHubのトークンが期限切れか無効です。gas/README.md の「GitHubトークンの更新」の手順で更新してください。');
+  e.isGithubAuth = true;
+  return e;
+}
+
+/**
  * GoogleのIDトークンを検証してメールアドレスを返す。
  *
  * aud(このトークンが誰向けに発行されたか)の検証が最重要。
@@ -403,6 +416,8 @@ function putGithubContent_(path, base64Content, message) {
   var sha = null;
   if (get.getResponseCode() === 200) {
     sha = JSON.parse(get.getContentText()).sha;
+  } else if (get.getResponseCode() === 401) {
+    throw githubAuthError_();
   } else if (get.getResponseCode() !== 404) {
     throw new Error('GitHubの取得に失敗しました(' + get.getResponseCode() + '): ' + path);
   }
@@ -807,6 +822,14 @@ function doPost(e) {
       writeAudit_(email || '(不明)', 'DENIED:' + action, msg);
       return jsonResponse_({ ok: false, code: 'PERMISSION', error: msg });
     }
+    // 認証系と違い、再ログインでも権限付与でも直らない。クライアントは先頭に「保存に失敗しました: 」を
+    // 付けて表示するので、それに続けて読める文にする
+    if (err && err.isGithubAuth) {
+      Logger.log('doPost失敗(GitHubトークン): ' + action);
+      return jsonResponse_({ ok: false, code: 'GITHUB_AUTH', error:
+        'GitHubのトークンが期限切れか無効のため、アプリへ反映できませんでした(スプレッドシートには保存済みです)。' +
+        '管理者がトークンを更新した後に、もう一度保存してください。' });
+    }
     Logger.log('doPost失敗: ' + msg);
     return jsonResponse_({ ok: false, code: 'ERROR', error: msg });
   }
@@ -833,6 +856,7 @@ function readJsonFromGitHub_(path) {
   });
   var code = res.getResponseCode();
   if (code === 404) return [];
+  if (code === 401) throw githubAuthError_();
   if (code !== 200) throw new Error('GitHubからの取得に失敗(' + code + '): ' + path);
   var text = res.getContentText();
   return text.trim() ? JSON.parse(text) : [];
@@ -925,15 +949,13 @@ function checkConfig() {
 
   if (missing.indexOf('GITHUB_PAT') === -1 && missing.indexOf('GITHUB_OWNER') === -1) {
     try {
-      var res = UrlFetchApp.fetch(githubApiUrl_('data/users.json') + '?ref=' + prop_('GITHUB_BRANCH', 'main'), {
-        headers: { Authorization: 'token ' + prop_('GITHUB_PAT'), Accept: 'application/vnd.github+json' },
-        muteHttpExceptions: true
-      });
-      var code = res.getResponseCode();
+      var token = githubTokenStatus_();
+      var code = token.code;
       out.push(code === 200 ? '✅ GitHubへ到達できる(data/users.json が見つかった)'
              : code === 404 ? '⚠️ GitHubへ到達できるが data/users.json が無い(初回書き込みで作成される)'
              : code === 401 ? '❌ GitHubの認証に失敗(PATが無効か権限不足)'
              : '❌ GitHub応答: ' + code);
+      if (code !== 401) out.push((token.daysLeft !== null && token.daysLeft <= TOKEN_WARN_DAYS ? '⚠️ ' : 'ℹ️ ') + formatTokenExpiry_(token));
     } catch (e) {
       out.push('❌ GitHubへの接続に失敗: ' + e.message);
     }
@@ -941,6 +963,87 @@ function checkConfig() {
 
   Logger.log(out.join('\n'));
   return out;
+}
+
+/* ------------------------------------------------------------
+ * GitHubトークンの期限の確認と通知
+ * ------------------------------------------------------------ */
+
+/** 期限までこの日数を切ったらメールで知らせる */
+var TOKEN_WARN_DAYS = 30;
+
+/**
+ * GITHUB_PAT でGitHubを読んでみて、応答コードと有効期限を返す。
+ * 期限はGitHubが応答ヘッダーで知らせてくる。無期限のトークンでは付かないので null になる。
+ *
+ * ⚠️ 確かめられるのは読み取りだけ。書き込み権限の有無は、実際に保存してみるまで分からない。
+ */
+function githubTokenStatus_() {
+  var res = UrlFetchApp.fetch(githubApiUrl_('data/users.json') + '?ref=' + prop_('GITHUB_BRANCH', 'main'), {
+    headers: { Authorization: 'token ' + prop_('GITHUB_PAT'), Accept: 'application/vnd.github+json' },
+    muteHttpExceptions: true
+  });
+  var headers = res.getHeaders(), raw = '';
+  Object.keys(headers).forEach(function (k) {
+    if (k.toLowerCase() === 'github-authentication-token-expiration') raw = String(headers[k]);
+  });
+  var expiresAt = parseTokenExpiry_(raw);
+  return {
+    code: res.getResponseCode(),
+    expiresAt: expiresAt,
+    daysLeft: expiresAt ? Math.floor((expiresAt.getTime() - Date.now()) / 86400000) : null
+  };
+}
+
+/** "2027-01-05 03:00:00 UTC" / "2027-01-05 12:00:00 +0900" → Date(読めなければ null) */
+function parseTokenExpiry_(raw) {
+  var m = String(raw || '').match(/^(\d{4}-\d{2}-\d{2}) (\d{2}:\d{2}:\d{2}) (?:UTC|([+-]\d{2}):?(\d{2}))$/);
+  return m ? new Date(m[1] + 'T' + m[2] + (m[3] ? m[3] + ':' + m[4] : 'Z')) : null;
+}
+
+function formatTokenExpiry_(token) {
+  if (!token.expiresAt) return 'トークンの有効期限: 取得できません(無期限の可能性があります)';
+  return 'トークンの有効期限: ' + Utilities.formatDate(token.expiresAt, 'Asia/Tokyo', 'yyyy-MM-dd HH:mm') + '(残り' + token.daysLeft + '日)';
+}
+
+/**
+ * トークンの期限が近い・無効になっている場合だけ、このスクリプトの所有者へメールする。
+ * setupTokenCheck() が登録したトリガーから週1回呼ばれる。手で実行してもよい。
+ */
+function checkGithubToken() {
+  var token = githubTokenStatus_();
+  var problem = null;
+  if (token.code === 401) problem = 'トークンが期限切れか無効です。いま保存しても、アプリへ反映されません。';
+  else if (token.daysLeft !== null && token.daysLeft <= TOKEN_WARN_DAYS) problem = formatTokenExpiry_(token);
+  // 401以外の失敗はGitHub側の一時的な障害もあり得るので、トークンの問題とは言わずに失敗させる
+  else if (token.code !== 200 && token.code !== 404) throw new Error('GitHubの応答が異常です(' + token.code + ')');
+
+  if (problem) {
+    MailApp.sendEmail(Session.getEffectiveUser().getEmail(), '【あつ杯】GitHubトークンの更新が必要です',
+      problem + '\n\n更新手順はリポジトリの gas/README.md「GitHubトークンの更新」にあります。');
+  }
+  Logger.log(problem ? '⚠️ メールで通知しました: ' + problem : '✅ 問題ありません。' + formatTokenExpiry_(token));
+  return token;
+}
+
+/**
+ * checkGithubToken() を毎週月曜の朝に動かすトリガーを登録する(最初に1回だけ実行)。
+ * 何度実行しても重複しない。通知が届くことを確かめられるよう、確認メールを1通送る。
+ *
+ * 🔴 ウェブアプリを新バージョンでデプロイする前に、必ずこれをエディタで実行して権限を承認すること。
+ *    メール送信の権限が増えているため、未承認のままデプロイするとアプリからの保存が失敗するおそれがある。
+ */
+function setupTokenCheck() {
+  ScriptApp.getProjectTriggers().forEach(function (t) {
+    if (t.getHandlerFunction() === 'checkGithubToken') ScriptApp.deleteTrigger(t);
+  });
+  ScriptApp.newTrigger('checkGithubToken').timeBased().onWeekDay(ScriptApp.WeekDay.MONDAY).atHour(9).create();
+
+  var token = githubTokenStatus_();
+  var status = token.code === 401 ? '❌ トークンが期限切れか無効です' : formatTokenExpiry_(token);
+  MailApp.sendEmail(Session.getEffectiveUser().getEmail(), '【あつ杯】GitHubトークンの期限通知を設定しました',
+    '毎週月曜の朝に確認し、期限まで' + TOKEN_WARN_DAYS + '日を切るか、トークンが無効になったらメールします。\n\n' + status);
+  Logger.log('✅ 毎週月曜の確認を登録し、確認メールを送りました。\n' + status);
 }
 
 /** 6つのシートを作成し、ヘッダと書式を整える。既にあるシートには触らない。 */

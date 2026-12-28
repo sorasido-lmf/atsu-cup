@@ -56,6 +56,12 @@ git update-index --skip-worktree data/users.json data/tournaments.json data/entr
 
 `exportTables_()` には「シートが空なのにGitHubにデータがある場合は中断する」安全装置があるが、これは完全空のケースしか検知できないため過信しないこと。
 
+## GitHubトークンの期限（2026-12-29）
+
+GASがGitHubへ書き出すトークンには期限がある。更新・復旧・期限通知の設定手順は [`../gas/README.md`](../gas/README.md)「GitHubトークンの更新」が正本。
+
+書き出しはシートへの保存の後なので、期限切れでも**シートへの保存は成功している**。`code:'GITHUB_AUTH'` はそのことを伝えるためのもので、再ログインや権限の問題(`FORBIDDEN`/`PERMISSION`)とは分けている。
+
 ## 🔴 シートの手編集をアプリへ届ける(`pushSheetChangesToGitHub`, 2026-08-03修正)
 
 スプレッドシートを人が手で直した後に`pushSheetChangesToGitHub()`を実行しても、GitHubの`data/*.json`は更新されるのに`tournaments`行の`updatedAt`は据え置きだった。クライアントの`mergeRemoteTournaments()`は「サーバー側が変わったか」を`isRemoteNewer()`の**時刻の大小**で判定するため、`remoteChanged=false`で早期returnし、**手編集の内容が全端末へ永久に届かなかった**。`updatedAt`が空の行だけは内容比較へフォールバックするが、**実データは34大会すべて充填済み**でフォールバックは1件も効いていなかった(それまでは`updatedAt`セルを手で進めて回避していた)。
