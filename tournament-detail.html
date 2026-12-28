@@ -191,6 +191,17 @@
   .tree-card-drag{ cursor:grab; touch-action:none; }
   .tree-card-drag.dragging{ opacity:.35; }
   .tree-card-hoverzone.drop-hover{ stroke:#e8b34c !important; }
+  .tree-slot.tap-target{ cursor:pointer; }
+  .tree-slot.tap-target rect{ stroke:#e8b34c !important; stroke-dasharray:4 3; }
+  .tree-slot.tap-selected rect{ fill:#ffe08a !important; stroke:var(--ember2) !important; stroke-width:3 !important; }
+  .tap-move-bar{
+    position:fixed; left:14px; right:14px; bottom:calc(14px + env(safe-area-inset-bottom,0px)); z-index:2147482998; display:none;
+    align-items:center; gap:8px; padding:10px 12px; border-radius:14px;
+    background:#fff1b8; border:1.5px solid var(--antique-gold); box-shadow:0 10px 30px rgba(0,0,0,.5);
+  }
+  .tap-move-bar.active{ display:flex; }
+  .tap-move-bar .tm-msg{ flex:1; min-width:0; font-weight:700; font-size:13px; line-height:1.4; color:var(--dark-cocoa); overflow-wrap:anywhere; }
+  .tap-move-bar .btn{ flex-shrink:0; width:auto; margin-top:0; padding:9px 10px; font-size:12px; }
   .dnd-ghost{
     position:fixed; z-index:2147483000; pointer-events:none; transform:translate(-50%,-50%);
     background:#fff1b8; border:1.5px solid var(--antique-gold); border-radius:10px; padding:8px 12px;

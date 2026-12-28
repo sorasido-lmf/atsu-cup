@@ -44,6 +44,7 @@
   }
   .roster-row .drag-handle:active{ cursor:grabbing; color:var(--ember2); }
   .roster-row.dragging{ opacity:.55; border-color:var(--ember2); background:linear-gradient(180deg,rgba(255,145,69,.16),rgba(255,106,43,.05)); }
+  .roster-row.tap-selected{ border-color:var(--ember2); box-shadow:0 0 0 2px var(--ember2) inset; }
   .roster-row .cam-static{ flex-shrink:0; font-size:13px; opacity:.75; padding:0 4px; }
   .order-num{ flex-shrink:0; min-width:22px; text-align:right; font-size:11px; color:var(--fantasy-muted); font-variant-numeric:tabular-nums; }
 </style>
@@ -187,45 +188,76 @@
   }
 
   function attachDrag(handle, row){
+    let active = null; // 進行中のドラッグ { startY, dragging }
+    // touch-action:none が効かないブラウザ向け。スクロールを止められるのは
+    // pointermove ではなく touchmove(passive:false) の preventDefault() だけ。
+    // ⚠️ タッチが始まる前に付けておくこと。動き出す前は呼ばない(タップのclickが消えるため)
+    handle.addEventListener('touchmove', (e)=>{
+      if(!active || !e.cancelable) return;
+      const t = e.targetTouches[0];
+      if(active.dragging || (t && Math.abs(t.clientY - active.startY) >= 6)) e.preventDefault();
+    }, { passive:false });
+    handle.addEventListener('click', ()=> onHandleTap(row));
     handle.addEventListener('pointerdown', (ev)=>{
+      if(ev.isPrimary === false || active) return; // 2本目の指は無視する
       if(ev.button !== undefined && ev.button !== 0) return;
       // ⚠️ ここで preventDefault() を呼ばないこと。Pointer Events仕様上、タッチ端末では
       //    以降のclickイベント一式が抑制され、他のボタンが反応しなくなる(2026-07-27の既存事故)。
       //    スクロール抑止は CSS の touch-action:none に任せる。
-      const startY = ev.clientY;
-      let dragging = false;
+      const drag = active = { startY: ev.clientY, dragging: false };
       const move = (e)=>{
-        if(!dragging){
-          if(Math.abs(e.clientY - startY) < 6) return; // 単なるタップと区別する
-          dragging = true;
+        if(e.pointerId !== ev.pointerId) return;
+        if(!drag.dragging){
+          if(Math.abs(e.clientY - drag.startY) < 6) return; // 単なるタップと区別する
+          drag.dragging = true;
+          clearTapRow();
           row.classList.add('dragging');
           try{ handle.setPointerCapture(e.pointerId); }catch(_){}
           startAutoScroll();
         }
         e.preventDefault(); // ドラッグが確定してからだけ抑止する
         autoScrollY = e.clientY;
-        // ポインタが越えた行の手前へ実際にDOMを差し替える(プレースホルダ無しで見た目が確定する)
-        const rows = Array.from(rosterList.querySelectorAll('.roster-row'));
-        for(const other of rows){
-          if(other === row) continue;
-          const r = other.getBoundingClientRect();
-          if(e.clientY < r.top + r.height/2){ rosterList.insertBefore(row, other); return; }
-        }
-        rosterList.appendChild(row);
+        // ポインタが越えた行を反対側へ移す(プレースホルダ無しで見た目が確定する)。
+        // ⚠️ 動かすのは周りの行。掴んでいる行をDOMから外すとポインタキャプチャが切れる
+        const mid = (el)=>{ const r = el.getBoundingClientRect(); return r.top + r.height/2; };
+        let other;
+        while((other = row.previousElementSibling) && e.clientY < mid(other)) row.after(other);
+        while((other = row.nextElementSibling) && e.clientY > mid(other)) row.before(other);
       };
-      const up = ()=>{
+      const up = (e)=>{
+        if(e.pointerId !== ev.pointerId) return;
+        active = null;
         document.removeEventListener('pointermove', move);
         document.removeEventListener('pointerup', up);
         document.removeEventListener('pointercancel', up);
         stopAutoScroll();
-        if(!dragging) return;
+        if(!drag.dragging) return;
         row.classList.remove('dragging');
-        commitOrderFromDom();
+        // 途中で中断された時は確定せず、保存済みの並びへ描き直して戻す
+        if(e.type === 'pointercancel') renderAll();
+        else commitOrderFromDom();
       };
       document.addEventListener('pointermove', move);
       document.addEventListener('pointerup', up);
       document.addEventListener('pointercancel', up);
     });
+  }
+
+  /* ドラッグが使えない端末向け: ☰をタップして選び、移動先の☰をタップするとその位置へ動く */
+  let tapRow = null;
+  function clearTapRow(){
+    if(tapRow) tapRow.classList.remove('tap-selected');
+    tapRow = null;
+  }
+  function onHandleTap(row){
+    // 選んだ後に一覧が描き直されていたら、その選択は無効
+    if(!tapRow || !tapRow.isConnected){ tapRow = row; row.classList.add('tap-selected'); return; }
+    const src = tapRow;
+    clearTapRow();
+    if(src === row) return;
+    const movingDown = src.compareDocumentPosition(row) & Node.DOCUMENT_POSITION_FOLLOWING;
+    if(movingDown) row.after(src); else row.before(src);
+    commitOrderFromDom();
   }
 
   function makeRow(P, name, { archived, index }){
@@ -276,7 +308,7 @@
     const archivedNames = P.roster.filter(n=>isArchived(P, n));
 
     roleNotice.innerHTML = edit
-      ? (AtsuCup.isGuestMode() ? '' : '<p class="hint" style="margin:0;">☰ をドラッグすると並び順を変更できます。変更は「💾 保存」を押すまでサーバーへ反映されません。</p>')
+      ? (AtsuCup.isGuestMode() ? '' : '<p class="hint" style="margin:0;">☰ をドラッグするか、☰ をタップして移動先の ☰ をタップすると、並び順を変更できます。変更は「💾 保存」を押すまでサーバーへ反映されません。</p>')
       : '<p class="hint" style="margin:0;">🔒 並び替え・撮影可否の変更・アーカイブは管理者のみ行えます。新規ユーザーの登録はできます。</p>';
 
     const rec = activeNames.filter(n=>recOf(P, n)).length;

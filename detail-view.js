@@ -102,6 +102,7 @@
 
   /* ================= ルート ================= */
   function render(){
+    clearTapSel();
     if(!id){ renderNotFound(); return; }
     if(isCrossPool()){ renderBlocked(); return; }
     if(!AtsuCup.activeT()){ renderNotFound(); return; }
@@ -921,8 +922,8 @@
       : readOnly
       ? '対戦表(閲覧のみ)'
       : round1HasEmpty()
-        ? '空いている枠をタップして、対戦相手を選んでください。ドラッグ&ドロップで枠の移動・入れ替え・取り消し、シード枠同士を重ねると1回戦の対戦にできます。'
-        : '⚔️で勝敗入力・シード枠の➕で途中参加・ドラッグ&ドロップで枠の移動/入れ替え';
+        ? '空いている枠をタップして、対戦相手を選んでください。名前をタップして移動先をタップ(またはドラッグ)で移動・入れ替え・取り消し、シード枠同士を重ねると1回戦の対戦にできます。'
+        : '⚔️で勝敗入力・シード枠の➕で途中参加・名前をタップして移動先をタップ(またはドラッグ)で移動/入れ替え';
     bracketSection.innerHTML = `
       <div id="championArea"></div>
       <div class="tree-title" id="treeTitle" hidden>${escapeHtml(state.tournamentMeta.title||'トーナメント表')}</div>
@@ -1047,13 +1048,14 @@
   }
 
   function renderTree(){
+    clearTapSel(); // 描画し直すと選択中の枠が別の中身になっている可能性があるため、必ず解除する
     const ts=document.getElementById('treeScroll'); ts.innerHTML=buildTreeSVG(); ts.style.setProperty('--svg-natural-w', lastSvgW+'px');
     if(!readOnly) wireTreeInteractions();
   }
   function wireTreeInteractions(){
-    document.querySelectorAll('#treeScroll .tree-pick').forEach(el=> el.addEventListener('click', ()=> openMatchPickModal(+el.dataset.r, +el.dataset.m)));
-    document.querySelectorAll('#treeScroll .tree-add-icon').forEach(el=> el.addEventListener('click',(ev)=>{ ev.stopPropagation(); startAddChallenger(+el.dataset.addm); }));
-    document.querySelectorAll('#treeScroll .tree-slot-tap').forEach(el=> el.addEventListener('click', ()=> { if(dndJustDragged){ dndJustDragged=false; return; } openSlotPicker(+el.dataset.m, el.dataset.side); }));
+    document.querySelectorAll('#treeScroll .tree-pick').forEach(el=> el.addEventListener('click', ()=> { clearTapSel(); openMatchPickModal(+el.dataset.r, +el.dataset.m); }));
+    document.querySelectorAll('#treeScroll .tree-add-icon').forEach(el=> el.addEventListener('click',(ev)=>{ ev.stopPropagation(); clearTapSel(); startAddChallenger(+el.dataset.addm); }));
+    document.querySelectorAll('#treeScroll .tree-slot').forEach(el=> el.addEventListener('click', ()=> { if(dndJustDragged){ dndJustDragged=false; return; } onSlotTap(el); }));
     wireTreeDnd();
     wireTreeCardDnd();
   }
@@ -1067,16 +1069,29 @@
   }
   function wireTreeCardDnd(){
     ensureDndEls();
-    document.querySelectorAll('#treeScroll .tree-card-drag').forEach(el=> el.addEventListener('pointerdown', onCardDndPointerDown));
+    document.querySelectorAll('#treeScroll .tree-card-drag').forEach(el=>{ el.addEventListener('pointerdown', onCardDndPointerDown); guardTouchScroll(el); });
+  }
+  // SVGの<g>に付けたtouch-action:noneが効かないブラウザでは、指を動かした瞬間にスクロールが始まり、
+  // pointercancelが来てドラッグが途切れる。スクロールを止められるのはpointermoveではなく
+  // touchmove(passive:false)のpreventDefault()だけ。
+  // ⚠️ リスナーはタッチが始まる前に付けておくこと(開始後に足しても無視されるブラウザがある)。
+  // ⚠️ 指が動いていないうちはpreventDefault()しない(タップのclickまで抑制されるため)
+  function guardTouchScroll(el){
+    el.addEventListener('touchmove', (ev)=>{
+      if(!dndState || dndState.el!==el || !ev.cancelable) return;
+      const t=ev.targetTouches[0];
+      if(dndState.dragging || (t && Math.hypot(t.clientX-dndState.startX, t.clientY-dndState.startY) >= DND_THRESHOLD)) ev.preventDefault();
+    }, { passive:false });
   }
   function onCardDndPointerDown(ev){
+    if(ev.isPrimary===false) return; // 2本目の指で進行中のドラッグを上書きしない
+    if(dndState) cleanupDnd();
     const el=ev.currentTarget;
     const m=+el.dataset.cardm;
     // ⚠️ ここでpreventDefault()しない: この要素は「タップで選ぶ」枠のclickリスナーとも同居しており、
     // pointerdownでpreventDefault()するとタッチ端末では以降のclickイベント一式が抑制され、
     // タップでピッカーが開かなくなる不具合になっていた(2026-07-27発覚)。スクロール抑制は
-    // touch-action:none(CSS)で足りているため、実際にドラッグが確定した瞬間(onDndPointerMove)に
-    // 必要な分だけpreventDefault()する
+    // touch-action:none(CSS)と、動き出した後のtouchmove(guardTouchScroll)で行う
     try{ el.setPointerCapture(ev.pointerId); }catch(e){}
     dndState={ mode:'card', pointerId:ev.pointerId, srcR:0, srcM:m, srcSide:null, name:null, startX:ev.clientX, startY:ev.clientY, dragging:false, el, hoverTarget:null, hoverIsUnassign:false };
     el.addEventListener('pointermove', onDndPointerMove);
@@ -1086,15 +1101,18 @@
 
   /* ---- エントリー枠のドラッグ&ドロップ(同ラウンド内の移動・入れ替え・選択解除) ---- */
   let dndState=null, dndGhostEl=null, dndUnassignEl=null, dndJustDragged=false;
+  const DND_THRESHOLD=6; // これ以上動いたらタップではなくドラッグとみなす(px)
   function ensureDndEls(){
     if(!dndGhostEl){ dndGhostEl=document.createElement('div'); dndGhostEl.className='dnd-ghost'; dndGhostEl.style.display='none'; document.body.appendChild(dndGhostEl); }
     if(!dndUnassignEl){ dndUnassignEl=document.createElement('div'); dndUnassignEl.className='dnd-unassign-zone'; dndUnassignEl.textContent='🗑️ ここにドロップして枠を空にする'; document.body.appendChild(dndUnassignEl); }
   }
   function wireTreeDnd(){
     ensureDndEls();
-    document.querySelectorAll('#treeScroll .tree-slot[data-dnd="1"]').forEach(el=> el.addEventListener('pointerdown', onDndPointerDown));
+    document.querySelectorAll('#treeScroll .tree-slot[data-dnd="1"]').forEach(el=>{ el.addEventListener('pointerdown', onDndPointerDown); guardTouchScroll(el); });
   }
   function onDndPointerDown(ev){
+    if(ev.isPrimary===false) return;
+    if(dndState) cleanupDnd();
     const el=ev.currentTarget;
     const r=+el.dataset.r, m=+el.dataset.m, side=el.dataset.side;
     const match=state.matches[r][m]; const name = side==='a'?match.a:match.b;
@@ -1107,6 +1125,7 @@
     el.addEventListener('pointercancel', onDndPointerCancel);
   }
   function startDndVisuals(){
+    clearTapSel();
     dndState.el.classList.add('dragging');
     if(dndState.mode!=='card') dndUnassignEl.classList.add('active'); // 枠自体の移動では🗑️ゾーンは出さない(空にする概念が無いため)
     const recMap=AtsuCup.recMapOf();
@@ -1117,11 +1136,8 @@
     if(!dndState || ev.pointerId!==dndState.pointerId) return;
     const dx=ev.clientX-dndState.startX, dy=ev.clientY-dndState.startY;
     if(!dndState.dragging){
-      if(Math.hypot(dx,dy) < 6) return;
+      if(Math.hypot(dx,dy) < DND_THRESHOLD) return;
       dndState.dragging = true;
-      // ドラッグが確定した瞬間だけpreventDefault()する(SVGの<g>でtouch-action:noneが
-      // 効かないブラウザがあった場合の保険。通常はCSSのtouch-action:noneでスクロール抑制済み)
-      if(ev.cancelable) ev.preventDefault();
       startDndVisuals();
     }
     dndGhostEl.style.left=ev.clientX+'px'; dndGhostEl.style.top=(ev.clientY-40)+'px';
@@ -1250,14 +1266,14 @@
     if(holderName && state.matches[1]) AtsuCup.propagateWinnerDownstream(0, m, holderName);
     AtsuCup.persist();
   }
+  function moveCard(srcM, tgtM){
+    const srcMatch=state.matches[0][srcM], tgtMatch=state.matches[0][tgtM];
+    if(srcMatch.bye && tgtMatch.bye && srcMatch.a!==null && tgtMatch.a!==null){ mergeSeedsIntoMatch(srcM, tgtM); }
+    else { swapWholeCards(srcM, tgtM); }
+  }
   function commitDnd(){
     if(dndState.mode==='card'){
-      if(dndState.hoverTarget){
-        const srcM=dndState.srcM, tgtM=dndState.hoverTarget.m;
-        const srcMatch=state.matches[0][srcM], tgtMatch=state.matches[0][tgtM];
-        if(srcMatch.bye && tgtMatch.bye && srcMatch.a!==null && tgtMatch.a!==null){ mergeSeedsIntoMatch(srcM, tgtM); }
-        else { swapWholeCards(srcM, tgtM); }
-      }
+      if(dndState.hoverTarget){ moveCard(dndState.srcM, dndState.hoverTarget.m); }
       else { return; }
       AtsuCup.persist();
       renderTree(); renderExtras();
@@ -1291,6 +1307,79 @@
   function onDndPointerCancel(ev){
     if(!dndState || ev.pointerId!==dndState.pointerId) return;
     cleanupDnd();
+  }
+
+  /* ---- タップでの移動・入れ替え(ドラッグが使えない端末向け。結果はD&Dと同じ) ----
+     1回目のタップで動かす枠を選び、2回目のタップで移動先を決める。
+     名前の枠を選ぶと名前の入れ替え、「シード」の破線枠を選ぶと枠自体の移動になる */
+  let tapSel=null, tapBarEl=null;
+  function ensureTapBar(){
+    if(tapBarEl) return;
+    tapBarEl=document.createElement('div'); tapBarEl.className='tap-move-bar';
+    tapBarEl.innerHTML='<span class="tm-msg"></span><button type="button" class="btn btn-ghost" data-act="clear">🗑️ 枠を空にする</button><button type="button" class="btn btn-ghost" data-act="cancel">やめる</button>';
+    tapBarEl.querySelector('[data-act="cancel"]').addEventListener('click', clearTapSel);
+    tapBarEl.querySelector('[data-act="clear"]').addEventListener('click', ()=>{
+      if(!tapSel || tapSel.mode!=='name') return;
+      const {r,m,side}=tapSel;
+      if(tapSelValid()){ unassignSlot(r,m,side); AtsuCup.persist(); }
+      renderTree(); renderExtras();
+    });
+    document.body.appendChild(tapBarEl);
+  }
+  function clearTapSel(){
+    tapSel=null;
+    if(tapBarEl) tapBarEl.classList.remove('active');
+    document.querySelectorAll('#treeScroll .tap-selected, #treeScroll .tap-target').forEach(el=> el.classList.remove('tap-selected','tap-target'));
+  }
+  // 選んでから確定するまでの間に、同期などで枠の中身が変わっていないか
+  function tapSelValid(){
+    if(tapSel.mode==='card') return state.matches.length===1 && cardMoveEligible(tapSel.m);
+    const {r,m,side,name}=tapSel;
+    return slotDndEligible(r,m,side) && state.matches[r][m][side]===name;
+  }
+  function selectTap(sel, el){
+    clearTapSel(); ensureTapBar();
+    tapSel=sel;
+    el.classList.add('tap-selected');
+    document.querySelectorAll('#treeScroll .tree-slot').forEach(o=>{ if(o!==el && tapTargetOf(o)) o.classList.add('tap-target'); });
+    tapBarEl.querySelector('.tm-msg').textContent = sel.mode==='card' ? '「シード枠」の移動先をタップ' : `「${sel.name}」の移動先をタップ`;
+    tapBarEl.querySelector('[data-act="clear"]').style.display = sel.mode==='card' ? 'none' : '';
+    tapBarEl.classList.add('active');
+  }
+  // 選択中の枠の移動先として、タップされた枠が有効ならその位置を返す(D&Dのヒットテストと同じ条件)
+  function tapTargetOf(el){
+    if(tapSel.mode==='card'){
+      const m=+(el.dataset.cardm!==undefined ? el.dataset.cardm : el.dataset.m);
+      if(el.dataset.side && +el.dataset.r!==0) return null;
+      return m!==tapSel.m && cardMoveEligible(m) ? {m} : null;
+    }
+    if(!el.dataset.side || +el.dataset.r!==tapSel.r) return null;
+    const m=+el.dataset.m, side=el.dataset.side;
+    if(m===tapSel.m && side===tapSel.side) return null;
+    return slotDndEligible(tapSel.r, m, side) ? {m,side} : null;
+  }
+  function onSlotTap(el){
+    if(tapSel){
+      if(el.classList.contains('tap-selected')){ clearTapSel(); return; }
+      const target=tapTargetOf(el);
+      if(target){
+        if(tapSelValid()){
+          if(tapSel.mode==='card') moveCard(tapSel.m, target.m);
+          else swapSlots(tapSel.r, tapSel.m, tapSel.side, target.m, target.side);
+          AtsuCup.persist();
+        }
+        renderTree(); renderExtras();
+        return;
+      }
+      clearTapSel(); // 移動先にできない枠をタップした場合は、選択をやめて通常のタップとして扱う
+    }
+    if(el.classList.contains('tree-slot-tap')){ openSlotPicker(+el.dataset.m, el.dataset.side); return; }
+    if(el.dataset.dnd==='1'){
+      const r=+el.dataset.r, m=+el.dataset.m, side=el.dataset.side, name=state.matches[r][m][side];
+      if(name) selectTap({ mode:'name', r, m, side, name }, el);
+      return;
+    }
+    if(el.classList.contains('tree-card-drag')) selectTap({ mode:'card', m:+el.dataset.cardm }, el);
   }
 
   let pendingChallengerM=null;
