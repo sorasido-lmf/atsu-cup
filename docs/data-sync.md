@@ -86,7 +86,7 @@ GitHub (data/*.json)  ──git→ローカル: やる──▶  ローカル作
 | モンスターマスタ(`monsters`シート) | 人がシートを直接編集(アプリからは一切書き込めない) | **反映されない。GASエディタで`previewMonstersToGitHub()`で確認 → `pushMonstersToGitHub()`を手動実行するまでGitHubへは伝わらない**。大会用の`pushSheetChangesToGitHub()`とは経路が別(あちらの差分検出は大会id単位で`updatedAt`を打つ前提のため流用できない) | `gas/Code.gs`の`pushMonstersToGitHub()` |
 | エントリー時のモンスター(`entries.monsterId`) | エントリー画面・途中参加・大会詳細「参加者とモンスター」での選択 | **エントリー画面からの変更は退出時に自動保存**(他のエントリー内容と同じ)。**大会詳細からの変更は「💾 進行状況を保存」を押した時のみ** | `tournament-entry.html`、`detail-view.js`の`renderMonsterPanel()` |
 | スプレッドシートの手編集 | 人がシートを直接編集 | **反映されない。`gas/Code.gs`の`previewSheetChangesToGitHub()`で確認 → `pushSheetChangesToGitHub()`をGASエディタから手動実行するまでGitHubへは伝わらない**(後者が`updatedAt`も自動で打つ。下記参照) | `gas/README.md` |
-| GitHub上の`data/*.json` → 開発者のローカル | 上記いずれかでGitHubが更新された後 | **反映されない。`git update-index --no-skip-worktree`→`git checkout data`→`--skip-worktree`の手動取り込みが必要** | 前節「データ管理方針」 |
+| GitHub上の`data/*.json` → 開発者のローカル | 上記いずれかでGitHubが更新された後 | **反映されない。`git update-index --no-skip-worktree`→5ファイルを明示して`git checkout`→`--skip-worktree`の手動取り込みが必要** | 前節「データ管理方針」 |
 
 大会データが「保存ボタンを押すまで一切外に出ない」設計は意図的（対戦表は入力の都度変化するため、自動保存だとコミットが乱発・競合する）。ユーザーには「保存ボタンを押し忘れると反映されない」ことを案内すること。
 

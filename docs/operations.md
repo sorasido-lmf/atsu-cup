@@ -25,22 +25,22 @@
 上記の非対称性は `git update-index --skip-worktree` で実現している。設定済み（2026-07-26）。
 
 ```bash
-# 設定状況の確認（実データ4つが S、SCHEMA.md が H なら正しい）
+# 設定状況の確認（実データ5つが S、SCHEMA.md が H なら正しい）
 git ls-files -v data
 
 # GitHub側の更新をローカルへ取り込む（一時解除 → 取得 → 再設定）
-git update-index --no-skip-worktree data/users.json data/tournaments.json data/entries.json data/matches.json
-git checkout data/users.json data/tournaments.json data/entries.json data/matches.json
-git update-index --skip-worktree data/users.json data/tournaments.json data/entries.json data/matches.json
+git update-index --no-skip-worktree data/users.json data/tournaments.json data/entries.json data/matches.json data/monsters.json
+git checkout data/users.json data/tournaments.json data/entries.json data/matches.json data/monsters.json
+git update-index --skip-worktree data/users.json data/tournaments.json data/entries.json data/matches.json data/monsters.json
 ```
 
 なお `data/SCHEMA.md` は**データではなく設計ドキュメント**のため skip-worktree を外して通常追跡している。
-実データの4つのJSONのみ skip-worktree 対象。
+実データの5つのJSONのみ skip-worktree 対象。
 
 ⚠️ **この手順で `data/SCHEMA.md` を対象に含めないこと。** 含めると SCHEMA.md まで skip-worktree になり、
 以後この設計ドキュメントの変更が `git status` に出なくなる（＝更新しても push できなくなる）。
 同じ理由で `git checkout data`（ディレクトリ指定）も使わない。SCHEMA.md のローカル変更を巻き込むため、
-**必ず4ファイルを明示する**。
+**必ず5ファイルを明示する**。
 
 ---
 
@@ -127,12 +127,13 @@ gh auth status
 
 **`skip-worktree` はリポジトリに保存されない、クローンごとのローカル設定**である。
 クローンしただけでは設定されていないので、**環境を増やしたら必ず手で設定する**。
+`git worktree` で増やした作業ディレクトリにも引き継がれないので、同じく設定する。
 
 ```bash
 git clone <このリポジトリ> && cd atsu_cup
 
-# data/*.json を skip-worktree にする(実データ4つだけ。SCHEMA.md は通常追跡のまま)
-git update-index --skip-worktree data/users.json data/tournaments.json data/entries.json data/matches.json
+# data/*.json を skip-worktree にする(実データ5つだけ。SCHEMA.md は通常追跡のまま)
+git update-index --skip-worktree data/users.json data/tournaments.json data/entries.json data/matches.json data/monsters.json
 
 # 確認: 先頭が S なら有効。SCHEMA.md だけ H(通常追跡)であること
 git ls-files -v data
@@ -145,9 +146,9 @@ GAS が書き出した内容とローカルの実験結果が混ざる。
 
 ```bash
 git update-index --no-skip-worktree data/*.json
-git checkout data                       # ローカルの変更を捨ててHEADに戻す
+git checkout data/*.json                # ローカルの変更を捨ててHEADに戻す(SCHEMA.mdは巻き込まない)
 git pull --rebase
-git update-index --skip-worktree data/users.json data/tournaments.json data/entries.json data/matches.json
+git update-index --skip-worktree data/users.json data/tournaments.json data/entries.json data/matches.json data/monsters.json
 ```
 
 ### 毎回守ること
@@ -173,7 +174,7 @@ git update-index --skip-worktree data/users.json data/tournaments.json data/entr
 
 - **`.gitignore` に `data/` を追加しない**
 - **`git add -f` で強制的にステージしない**
-- GitHub 側の更新をローカルへ取り込むのは、上記の3行手順（`--no-skip-worktree` → `git checkout data` → `--skip-worktree`）だけ
+- GitHub 側の更新をローカルへ取り込むのは、上記の3行手順（`--no-skip-worktree` → 5ファイルを明示して `git checkout` → `--skip-worktree`）だけ
 - ブランチを切り替えても skip-worktree は維持される。`git ls-files -v data` の先頭が `S` であることを確認する
 
 ### 共有すべき決定は必ず Git 管理下の文書へ
