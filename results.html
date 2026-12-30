@@ -205,7 +205,8 @@
 
   render();
   // data/*.json(GitHub側=正)の取り込みが終わったら描き直す
-  AtsuCup.ready.then(()=>{ render(); });
+  // ⚠️ 初めて開いた端末でも表示できるよう、取り込み後に選び直す(detail-view.jsと同じ理由)
+  AtsuCup.ready.then(()=>{ if(rid && !AtsuCup.activeT()) AtsuCup.setActive(rid); render(); });
 })();
 </script>
 </body>

@@ -1628,7 +1628,9 @@
 
   render();
   // data/*.json(GitHub側=正)の取り込みが終わったら描き直す
-  AtsuCup.ready.then(()=>{ render(); });
+  // ⚠️ 初めて開いた端末では、冒頭のsetActiveの時点で大会がまだ無く、プールが'guest'に決まってしまう。
+  //    取り込み後に選び直さないと「大会が見つかりません」のままになる(2026-12-30修正)
+  AtsuCup.ready.then(()=>{ if(!AtsuCup.activeT()) AtsuCup.setActive(id); render(); });
   // 🔴 roleはpingの応答でしか分からない。AtsuCup.isAdmin()はGasDB.getRole()
   //    (sessionStorageのキャッシュ)を見るだけなので、ensureRole()を一度も呼ばないと
   //    **adminでも常にfalseになり、🗑️削除ボタンが誰にも出なくなる**。
