@@ -378,150 +378,6 @@
     "monsterId": null
   },
   {
-    "id": "t1785242146292bc9qgs_u0006",
-    "tournamentId": "t1785242146292bc9qgs",
-    "userId": "u0006",
-    "placement": 2,
-    "wins": 3,
-    "recAtEntry": true,
-    "monsterId": null
-  },
-  {
-    "id": "t1785242146292bc9qgs_u0004",
-    "tournamentId": "t1785242146292bc9qgs",
-    "userId": "u0004",
-    "placement": null,
-    "wins": 0,
-    "recAtEntry": true,
-    "monsterId": null
-  },
-  {
-    "id": "t1785242146292bc9qgs_u0011",
-    "tournamentId": "t1785242146292bc9qgs",
-    "userId": "u0011",
-    "placement": null,
-    "wins": 0,
-    "recAtEntry": true,
-    "monsterId": null
-  },
-  {
-    "id": "t1785242146292bc9qgs_u0002",
-    "tournamentId": "t1785242146292bc9qgs",
-    "userId": "u0002",
-    "placement": null,
-    "wins": 1,
-    "recAtEntry": true,
-    "monsterId": null
-  },
-  {
-    "id": "t1785242146292bc9qgs_u0012",
-    "tournamentId": "t1785242146292bc9qgs",
-    "userId": "u0012",
-    "placement": null,
-    "wins": 1,
-    "recAtEntry": true,
-    "monsterId": null
-  },
-  {
-    "id": "t1785242146292bc9qgs_u0007",
-    "tournamentId": "t1785242146292bc9qgs",
-    "userId": "u0007",
-    "placement": null,
-    "wins": 0,
-    "recAtEntry": true,
-    "monsterId": null
-  },
-  {
-    "id": "t1785242146292bc9qgs_u0017",
-    "tournamentId": "t1785242146292bc9qgs",
-    "userId": "u0017",
-    "placement": null,
-    "wins": 0,
-    "recAtEntry": true,
-    "monsterId": null
-  },
-  {
-    "id": "t1785242146292bc9qgs_u0010",
-    "tournamentId": "t1785242146292bc9qgs",
-    "userId": "u0010",
-    "placement": 4,
-    "wins": 2,
-    "recAtEntry": true,
-    "monsterId": null
-  },
-  {
-    "id": "t1785242146292bc9qgs_u0018",
-    "tournamentId": "t1785242146292bc9qgs",
-    "userId": "u0018",
-    "placement": 1,
-    "wins": 4,
-    "recAtEntry": true,
-    "monsterId": null
-  },
-  {
-    "id": "t1785242146292bc9qgs_u0001",
-    "tournamentId": "t1785242146292bc9qgs",
-    "userId": "u0001",
-    "placement": null,
-    "wins": 0,
-    "recAtEntry": true,
-    "monsterId": null
-  },
-  {
-    "id": "t1785242146292bc9qgs_u0015",
-    "tournamentId": "t1785242146292bc9qgs",
-    "userId": "u0015",
-    "placement": null,
-    "wins": 1,
-    "recAtEntry": true,
-    "monsterId": null
-  },
-  {
-    "id": "t1785242146292bc9qgs_u0013",
-    "tournamentId": "t1785242146292bc9qgs",
-    "userId": "u0013",
-    "placement": null,
-    "wins": 0,
-    "recAtEntry": true,
-    "monsterId": null
-  },
-  {
-    "id": "t1785242146292bc9qgs_u0014",
-    "tournamentId": "t1785242146292bc9qgs",
-    "userId": "u0014",
-    "placement": null,
-    "wins": 0,
-    "recAtEntry": true,
-    "monsterId": null
-  },
-  {
-    "id": "t1785242146292bc9qgs_u0028",
-    "tournamentId": "t1785242146292bc9qgs",
-    "userId": "u0028",
-    "placement": null,
-    "wins": 1,
-    "recAtEntry": true,
-    "monsterId": null
-  },
-  {
-    "id": "t1785242146292bc9qgs_u0008",
-    "tournamentId": "t1785242146292bc9qgs",
-    "userId": "u0008",
-    "placement": 3,
-    "wins": 3,
-    "recAtEntry": true,
-    "monsterId": null
-  },
-  {
-    "id": "t1785242146292bc9qgs_u0005",
-    "tournamentId": "t1785242146292bc9qgs",
-    "userId": "u0005",
-    "placement": null,
-    "wins": 0,
-    "recAtEntry": true,
-    "monsterId": null
-  },
-  {
     "id": "t17852433145536nx3x0_u0012",
     "tournamentId": "t17852433145536nx3x0",
     "userId": "u0012",
@@ -5038,5 +4894,149 @@
     "wins": 0,
     "recAtEntry": true,
     "monsterId": "m0343"
+  },
+  {
+    "id": "t1785242146292bc9qgs_u0006",
+    "tournamentId": "t1785242146292bc9qgs",
+    "userId": "u0006",
+    "placement": 2,
+    "wins": 3,
+    "recAtEntry": true,
+    "monsterId": null
+  },
+  {
+    "id": "t1785242146292bc9qgs_u0004",
+    "tournamentId": "t1785242146292bc9qgs",
+    "userId": "u0004",
+    "placement": null,
+    "wins": 0,
+    "recAtEntry": true,
+    "monsterId": null
+  },
+  {
+    "id": "t1785242146292bc9qgs_u0011",
+    "tournamentId": "t1785242146292bc9qgs",
+    "userId": "u0011",
+    "placement": null,
+    "wins": 0,
+    "recAtEntry": true,
+    "monsterId": null
+  },
+  {
+    "id": "t1785242146292bc9qgs_u0002",
+    "tournamentId": "t1785242146292bc9qgs",
+    "userId": "u0002",
+    "placement": null,
+    "wins": 1,
+    "recAtEntry": true,
+    "monsterId": null
+  },
+  {
+    "id": "t1785242146292bc9qgs_u0012",
+    "tournamentId": "t1785242146292bc9qgs",
+    "userId": "u0012",
+    "placement": null,
+    "wins": 1,
+    "recAtEntry": true,
+    "monsterId": null
+  },
+  {
+    "id": "t1785242146292bc9qgs_u0007",
+    "tournamentId": "t1785242146292bc9qgs",
+    "userId": "u0007",
+    "placement": null,
+    "wins": 0,
+    "recAtEntry": true,
+    "monsterId": null
+  },
+  {
+    "id": "t1785242146292bc9qgs_u0017",
+    "tournamentId": "t1785242146292bc9qgs",
+    "userId": "u0017",
+    "placement": null,
+    "wins": 0,
+    "recAtEntry": true,
+    "monsterId": null
+  },
+  {
+    "id": "t1785242146292bc9qgs_u0010",
+    "tournamentId": "t1785242146292bc9qgs",
+    "userId": "u0010",
+    "placement": 4,
+    "wins": 2,
+    "recAtEntry": true,
+    "monsterId": null
+  },
+  {
+    "id": "t1785242146292bc9qgs_u0018",
+    "tournamentId": "t1785242146292bc9qgs",
+    "userId": "u0018",
+    "placement": 1,
+    "wins": 4,
+    "recAtEntry": true,
+    "monsterId": null
+  },
+  {
+    "id": "t1785242146292bc9qgs_u0001",
+    "tournamentId": "t1785242146292bc9qgs",
+    "userId": "u0001",
+    "placement": null,
+    "wins": 0,
+    "recAtEntry": true,
+    "monsterId": "m0306"
+  },
+  {
+    "id": "t1785242146292bc9qgs_u0015",
+    "tournamentId": "t1785242146292bc9qgs",
+    "userId": "u0015",
+    "placement": null,
+    "wins": 1,
+    "recAtEntry": true,
+    "monsterId": null
+  },
+  {
+    "id": "t1785242146292bc9qgs_u0013",
+    "tournamentId": "t1785242146292bc9qgs",
+    "userId": "u0013",
+    "placement": null,
+    "wins": 0,
+    "recAtEntry": true,
+    "monsterId": null
+  },
+  {
+    "id": "t1785242146292bc9qgs_u0014",
+    "tournamentId": "t1785242146292bc9qgs",
+    "userId": "u0014",
+    "placement": null,
+    "wins": 0,
+    "recAtEntry": true,
+    "monsterId": null
+  },
+  {
+    "id": "t1785242146292bc9qgs_u0028",
+    "tournamentId": "t1785242146292bc9qgs",
+    "userId": "u0028",
+    "placement": null,
+    "wins": 1,
+    "recAtEntry": true,
+    "monsterId": null
+  },
+  {
+    "id": "t1785242146292bc9qgs_u0008",
+    "tournamentId": "t1785242146292bc9qgs",
+    "userId": "u0008",
+    "placement": 3,
+    "wins": 3,
+    "recAtEntry": true,
+    "monsterId": null
+  },
+  {
+    "id": "t1785242146292bc9qgs_u0005",
+    "tournamentId": "t1785242146292bc9qgs",
+    "userId": "u0005",
+    "placement": null,
+    "wins": 0,
+    "recAtEntry": true,
+    "monsterId": null
   }
 ]
