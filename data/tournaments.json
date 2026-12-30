@@ -48,18 +48,6 @@
     "updatedAt": "2026-07-28T14:30:00.000Z"
   },
   {
-    "id": "t1785242146292bc9qgs",
-    "title": "第31回あつ杯～もう1つのロードオブマスターズ⑩〜",
-    "detail": "",
-    "posterImage": "https://raw.githubusercontent.com/sorasido-lmf/atsu-cup/main/posters/t1785242146292bc9qgs.jpg",
-    "heldAt": "2026-05-15T15:00:00.000Z",
-    "status": "completed",
-    "archived": false,
-    "isOfficial": true,
-    "isRestricted": false,
-    "updatedAt": "2026-07-28T14:30:00.000Z"
-  },
-  {
     "id": "t17852433145536nx3x0",
     "title": "第30回あつ杯～もう1つのロードオブマスターズ⑨〜",
     "detail": "",
@@ -466,5 +454,17 @@
     "isOfficial": true,
     "isRestricted": false,
     "updatedAt": "2026-10-10T15:12:22.694Z"
+  },
+  {
+    "id": "t1785242146292bc9qgs",
+    "title": "第31回あつ杯～もう1つのロードオブマスターズ⑩〜",
+    "detail": "",
+    "posterImage": "https://raw.githubusercontent.com/sorasido-lmf/atsu-cup/main/posters/t1785242146292bc9qgs.jpg",
+    "heldAt": "2026-05-15T15:00:00.000Z",
+    "status": "completed",
+    "archived": false,
+    "isOfficial": true,
+    "isRestricted": false,
+    "updatedAt": "2026-12-30T15:01:51.931Z"
   }
 ]
