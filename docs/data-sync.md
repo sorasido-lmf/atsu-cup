@@ -84,7 +84,7 @@ GitHub (data/*.json)  ──git→ローカル: やる──▶  ローカル作
 | 参加者の選出・組み合わせ・勝敗入力・ラウンド進行など、大会の進行に関する変更 | 大会詳細画面での各種操作 | **反映されない。「💾 GitHubに保存」ボタンを押した時のみ** | `detail-view.js`の`saveTournamentToGitHub()` |
 | 大会エントリー画面での参加者の選出・撮影可否変更 | `tournament-entry.html`での各種操作 | **反映されない。画面から退出(「‹ 戻る」「大会詳細に戻る」)する時に変更があれば自動保存**（2026-07-27追加。以前はエントリー画面だけでは一切サーバーへ反映されず、対戦表ページで別途保存ボタンを押す必要があった）。⚠️**保存前に`confirmOverwriteIfRemoteNewer(id)`で確認する**（2026-10-10追加。対戦開始後もエントリー画面から撮影可否・モンスターを直せるようにしたため、フル保存が他端末の保存した対戦結果を消しうる） | `tournament-entry.html`の`syncAndGo()` → `AtsuCup.saveTournamentToData()`(フル保存) |
 | モンスターマスタ(`monsters`シート) | 人がシートを直接編集(アプリからは一切書き込めない) | **反映されない。GASエディタで`previewMonstersToGitHub()`で確認 → `pushMonstersToGitHub()`を手動実行するまでGitHubへは伝わらない**。大会用の`pushSheetChangesToGitHub()`とは経路が別(あちらの差分検出は大会id単位で`updatedAt`を打つ前提のため流用できない) | `gas/Code.gs`の`pushMonstersToGitHub()` |
-| エントリー時のモンスター(`entries.monsterId`) | エントリー画面・途中参加・大会詳細「参加者とモンスター」での選択 | **エントリー画面からの変更は退出時に自動保存**(他のエントリー内容と同じ)。**大会詳細からの変更は「💾 進行状況を保存」を押した時のみ** | `tournament-entry.html`、`detail-view.js`の`renderMonsterPanel()` |
+| エントリー時のモンスター(`entries.monsterId`) | エントリー画面・途中参加・大会詳細「参加者とモンスター」での選択 | **エントリー画面からの変更は退出時に自動保存**(他のエントリー内容と同じ)。**大会詳細からの変更は「💾 進行状況を保存」を押した時のみ**。未保存の変更がある間は、モンスター欄にも同じ保存ボタンを出す（終了した大会でも出る。2026-12-30） | `tournament-entry.html`、`detail-view.js`の`renderMonsterPanel()` |
 | スプレッドシートの手編集 | 人がシートを直接編集 | **反映されない。`gas/Code.gs`の`previewSheetChangesToGitHub()`で確認 → `pushSheetChangesToGitHub()`をGASエディタから手動実行するまでGitHubへは伝わらない**(後者が`updatedAt`も自動で打つ。下記参照) | `gas/README.md` |
 | GitHub上の`data/*.json` → 開発者のローカル | 上記いずれかでGitHubが更新された後 | **反映されない。`git update-index --no-skip-worktree`→5ファイルを明示して`git checkout`→`--skip-worktree`の手動取り込みが必要** | 前節「データ管理方針」 |
 

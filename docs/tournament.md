@@ -146,7 +146,7 @@
 
 `hasUnsyncedChanges()`は`AtsuCupData.syncSignatureOf(t)`と`state.remoteMeta[id].sig`(＝前回サーバーに送った内容の署名)を突き合わせる。基準値が無い＝一度も送れていないので「未反映」に倒す。
 
-保存成功時は`renderBracket()`で描き直してボタンを消す。⚠️ そのため`saveTournamentToGitHub`内の**DOM参照(`#dataSaveStatus`/`#saveToDataBtn`)は毎回取り直すこと**。関数の先頭で掴んだノードは再描画後に死んでいる。
+保存ボタンは対戦表と「参加者とモンスター」の2か所にあり、`refreshSaveButtons()`がまとめて出し直す（保存成功時と、モンスターを変えた時に呼ぶ）。⚠️ 大会終了後も変えられる項目を増やしたら、変更後に必ず`refreshSaveButtons()`を呼ぶこと。呼ばないと、変更したのに保存ボタンが隠れたままになる（2026-12-30にモンスター欄で発生）。⚠️ `saveTournamentToGitHub`内の**DOM参照(`.js-save-status`/`.js-save-btn`)は毎回取り直すこと**。関数の先頭で掴んだノードは再描画後に死んでいる。
 
 なお終了直後の「サーバーへ反映するには💾進行状況を保存を押してください」の案内は`!AtsuCup.isGuestMode()`でも絞る。ローカル大会にはそもそも保存ボタンが無い。
 

@@ -173,11 +173,21 @@
           return `<div class="mon-person">${inner}</div>`;
         }).join('')}
       </div>
+      ${editable ? `<div id="monsterSaveArea">${monsterSaveHtml()}</div><div class="js-save-status"></div>` : ''}
       ${monsterUsageHtml(set)}`;
     if(!editable) return;
+    wireSaveButton(state.tournamentMeta.id);
     monsterSection.querySelectorAll('[data-mon]').forEach(el=>{
       el.addEventListener('click', ()=> openMonsterPicker(el.dataset.mon));
     });
+  }
+
+  // 未保存の変更がある間だけ、モンスター欄にも保存ボタンを出す。
+  // 選んだだけではこの端末にしか残らないので、選んだ場所の近くで気付けるようにする
+  function monsterSaveHtml(){
+    if(!canManage() || AtsuCup.isGuestMode() || !hasUnsyncedChanges()) return '';
+    return `<div class="inline-status is-warn" style="margin-top:12px;">まだサーバーに保存されていない変更があります。</div>
+      <div class="row" style="margin-top:8px;">${saveButtonTag()}</div>`;
   }
 
   /* ---- 使用率(終了した大会だけ) ----
@@ -225,6 +235,9 @@
         AtsuCup.persist();
         if(typeof onDone === 'function') onDone();
         renderMonsterPanel();
+        // ⚠️ 終了済み大会の保存ボタンは「未反映の変更があるか」で出し分けている。モンスター欄だけ
+        //    描き直すと、変更したのに対戦表側のボタンが隠れたままになる(2026-12-30修正)
+        refreshSaveButtons();
       }
     });
   }
@@ -934,9 +947,9 @@
       ${entryLinkAfterStartHtml()}
       <div class="row" style="margin-top:12px;">
         <button class="btn btn-ghost" id="saveBracketImgBtn">📸 画像で保存</button>
-        ${canManage() ? saveButtonHtml() : ''}
+        <span id="saveBtnSlot" style="display:contents;">${canManage() ? saveButtonHtml() : ''}</span>
       </div>
-      <div id="dataSaveStatus"></div>
+      <div class="js-save-status"></div>
       <div id="noticeArea"></div>
       <div id="thirdPlaceArea"></div>`;
     document.getElementById('saveBracketImgBtn').addEventListener('click', saveBracketImg);
@@ -1007,11 +1020,20 @@
     // 終了時にまとめて送っているので、終了済みで未反映の変更が無ければ押すものが無い。
     // ⚠️ 無条件に隠さないこと。送信に失敗した(オフライン等)場合はここが唯一の再送手段になる
     if(finished && !hasUnsyncedChanges()) return '';
-    return '<button class="btn btn-gold" id="saveToDataBtn">💾 進行状況を保存</button>';
+    return saveButtonTag();
   }
+  // 保存ボタンは対戦表とモンスター欄の2か所に出うるので、idではなくクラスで扱う
+  function saveButtonTag(){ return '<button class="btn btn-gold js-save-btn">💾 進行状況を保存</button>'; }
   function wireSaveButton(tid){
-    const btn = document.getElementById('saveToDataBtn');
-    if(btn) btn.addEventListener('click', ()=> saveTournamentToGitHub(tid));
+    document.querySelectorAll('.js-save-btn').forEach(btn=>{ btn.onclick = ()=> saveTournamentToGitHub(tid); });
+  }
+  // 未反映の変更の有無が変わった時に、保存ボタンだけを出し直す(対戦表のスクロール位置を保つ)
+  function refreshSaveButtons(){
+    const slot = document.getElementById('saveBtnSlot');
+    if(slot) slot.innerHTML = canManage() ? saveButtonHtml() : '';
+    const area = document.getElementById('monsterSaveArea');
+    if(area) area.innerHTML = monsterSaveHtml();
+    wireSaveButton(state.tournamentMeta.id);
   }
 
   // 大会の内容を data/*.json(GitHub) へ保存する。対戦表は勝敗入力のたびに変わるため自動保存はせず、
@@ -1019,12 +1041,12 @@
   async function saveTournamentToGitHub(tid){
     // ⚠️ 保存に成功すると終了済み大会では保存ボタンごと描き直すので、DOM参照は毎回取り直す
     const show = (msg, tone)=>{
-      const box = document.getElementById('dataSaveStatus');
-      if(box) box.innerHTML = msg ? `<div class="inline-status${tone?' is-'+tone:''}">${escapeHtml(msg)}</div>` : '';
+      document.querySelectorAll('.js-save-status').forEach(box=>{
+        box.innerHTML = msg ? `<div class="inline-status${tone?' is-'+tone:''}">${escapeHtml(msg)}</div>` : '';
+      });
     };
     const setBtn = (disabled, label)=>{
-      const btn = document.getElementById('saveToDataBtn');
-      if(btn){ btn.disabled = disabled; btn.textContent = label; }
+      document.querySelectorAll('.js-save-btn').forEach(btn=>{ btn.disabled = disabled; btn.textContent = label; });
     };
     if(!GasDB.canWrite()){ show('ログインが必要です。「設定」画面からGoogleログインしてください。', 'error'); return; }
     const id = tid || (state.tournamentMeta && state.tournamentMeta.id);
@@ -1037,8 +1059,8 @@
     try{
       const r = await AtsuCup.saveTournamentToData(id);
       const posterNote = r.posterUploadError ? `⚠️ ポスター画像のアップロードに失敗しました(${r.posterUploadError})。` : '';
-      // 未反映の変更が無くなったので、終了済みなら保存ボタンを引っ込めるために描き直す
-      if(finished) renderBracket();
+      // 未反映の変更が無くなったので、不要になった保存ボタンを引っ込める
+      refreshSaveButtons();
       show(`保存しました(エントリー${r.entries}件・対戦${r.matches}件${r.addedUsers?`・新規ユーザー${r.addedUsers}人`:''})${posterNote?' '+posterNote:''}`, r.posterUploadError ? 'warn' : 'ok');
     }catch(e){
       show('保存に失敗しました: ' + ((e && e.message) || e), 'error');
